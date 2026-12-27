@@ -54,6 +54,8 @@ One recorded run of each trace with Codex, on 27 December 2026:
 | `bug3`: quantity of "two" | Passed | Passed | Fixed |
 | `bug4`: already fixed | Rejected 3 times | Not reached | Correctly refused |
 
+See [a pull request ProofFix opened](https://github.com/Jbansal2/orders-app/pull/1) for `bug1`.
+
 These are small planted bugs, not a benchmark.
 
 ## Options

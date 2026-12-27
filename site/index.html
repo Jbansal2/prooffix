@@ -101,6 +101,7 @@ button:hover{background:#ffe170}
 .end{--f:var(--green);background:var(--green);color:#fff;overflow:hidden}
 .end p{margin-top:14px;max-width:34em;font-size:19px}
 .cmd{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.tl{color:inherit;font-weight:700;text-decoration:underline;text-underline-offset:3px;display:inline-block;padding:4px 0}
 .cmd code{overflow-wrap:anywhere;display:flex;align-items:center;min-height:48px;padding:8px 20px;background:#14191a;border-radius:4px;font-size:17px}
 footer{--f:var(--green);position:relative;margin-top:-1px;background:var(--green);color:#fff;overflow:hidden}
 .hills{position:absolute;left:0;bottom:0;width:100%;height:100%}
@@ -237,10 +238,10 @@ button,.cta{transition:transform .15s,background-color .15s}button:active,.cta:a
 
 <main>
 <section id="run">
-  <div class="in head"><h2>From stack trace to pull request</h2><p>Follow one bug down the line: a demo orders app that crashes when there are no orders.</p></div>
+  <div class="in head"><h2>From stack trace to pull request</h2><p>Follow one bug down the line: a demo orders app that crashes when there are no orders. <a class="tl" href="https://github.com/Jbansal2/orders-app/pull/1">See the real pull request</a></p></div>
   <div class="steps">
     <article class="s1"><div><h3>Read the error</h3><p>Paste a stack trace. ProofFix pulls out the exception, the file and the function that broke.</p>
-<pre>File "app/orders.py", line 42, in average_order_value
+<pre>File "app/orders.py", line 49, in average_order_value
     return total / len(orders)
 <span class="r">ZeroDivisionError: division by zero</span></pre></div>
 <svg viewBox="0 0 600 250" role="img" aria-label="A derailed wagon labelled error on a broken track"><path fill="#36423f" d="M0 130Q130 50 270 110T600 80V250H0z"/><path fill="#1a211f" d="M0 203H600V250H0z"/><g class="smoke" fill="#55635f"><circle cx="420" cy="62" r="24"/><circle cx="452" cy="42" r="32"/><circle cx="492" cy="56" r="22"/></g><g id="cr"><g stroke="#0c100f" stroke-width="10" stroke-dasharray="16 20"><path d="M0 213H262M372 213H600"/></g>
@@ -262,10 +263,10 @@ button,.cta{transition:transform .15s,background-color .15s}button:active,.cta:a
 <path fill="none" stroke="#14191a" stroke-width="9" d="M470 172 300 22M470 172 520 60 300 22"/><clipPath id="boom"><path d="M0 22H600V250H0z"/></clipPath><g clip-path="url(#boom)"><g class="lift"><path fill="none" stroke="#14191a" stroke-width="4" d="M300 -60V98M300 98 244 132M300 98 356 132"/><rect x="236" y="132" width="128" height="36" rx="3" fill="#006b3f"/><text x="300" y="158" text-anchor="middle" font-family="Cabin,sans-serif" font-weight="700" font-size="25" fill="#fff">patch</text></g></g><path fill="#14191a" d="M430 188h130v10H430z"/><path fill="#c4122f" d="M446 122h100v66H446z"/><path fill="#910d23" d="M446 168h100v20H446z"/><path fill="#dff0ee" d="M458 134h34v26h-34z"/><g fill="#14191a" stroke="#fff" stroke-width="4"><circle cx="464" cy="192" r="13"/><circle cx="526" cy="192" r="13"/></g></svg></article>
 
     <article class="s4"><div><h3>Show the proof</h3><p>The new test and the full suite run on a clean checkout. The pull request carries both results.</p>
-<pre>Fix average order value when there are no orders
+<pre>Fix ZeroDivisionError in average_order_value
 
 Before  <span class="r">1 failed</span>
-After   <span class="g">25 passed</span>
+After   <span class="g">7 passed</span>
 Merge   waiting for your review</pre></div>
 <svg viewBox="0 0 600 250" role="img" aria-label="The bug fix train crosses the repaired track past a clear signal"><path class="far" d="M0 120Q150 40 320 110T600 70V250H0z"/><path class="near" d="M0 190H600V250H0z"/><path fill="#fff" d="M494 40h11v160h-11z"/><g transform="rotate(30 500 62)"><path fill="#ffd21f" d="M408 49h98v26h-98l9-13z"/><path fill="#14191a" d="M431 49h11v26h-11z"/></g><circle cx="500" cy="62" r="7" fill="#14191a"/><path stroke="#14191a" stroke-width="10" stroke-dasharray="16 20" d="M0 216H600"/><path fill="#e8ecea" d="M0 203h600v5H0z"/><path fill="#8d9894" d="M0 208h600v3H0z"/><path fill="#ffd21f" d="M236 203h128v8H236z"/><g class="pass"><use href="#tr" x="-134" y="-110"/></g></svg></article>
   </div>
@@ -298,8 +299,8 @@ Merge   waiting for your review</pre></div>
 
 <section class="end" id="start"><div class="in" style="padding-top:clamp(52px,7vw,92px)">
   <h2>One command, one proven fix</h2>
-  <p>ProofFix is in development. This is the command you’ll run on your own stack trace.</p>
-  <div class="cmd"><code id="cmd">prooffix run trace.txt --repo you/your-app</code><button id="copy" type="button">Copy command</button></div></div>
+  <p><a class="tl" href="https://github.com/Jbansal2/prooffix">Set up ProofFix from GitHub</a>, then run this on your own stack trace.</p>
+  <div class="cmd"><code id="cmd">.\prooffix.cmd run trace.txt --repo you/your-app</code><button id="copy" type="button">Copy command</button></div></div>
 </section>
 <footer>
   <svg class="hills" viewBox="0 60 1200 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="far" d="M0 210C130 120 250 130 370 190S610 90 760 150 1010 100 1200 190V380H0Z"/><path class="mid" d="M0 270C170 190 310 220 470 255S800 180 960 225 1120 210 1200 240V380H0Z"/></svg>
@@ -307,11 +308,11 @@ Merge   waiting for your review</pre></div>
     <a class="wag rail" href="#run"><span><b>Sample run</b>Crash to fix</span></a>
     <a class="wag" href="#gates"><span><b>The gates</b>Six checks to pass</span></a>
     <a class="wag" href="#questions"><span><b>Questions</b>Four answers</span></a>
-    <a class="wag" href="#start"><span><b>Command</b>Copy it for later</span></a>
+    <a class="wag" href="#start"><span><b>Command</b>Copy and run it</span></a>
     <div class="eng" aria-hidden="true"><svg viewBox="378 90 190 224"><use href="#tr"/></svg></div>
     <div class="sg" aria-hidden="true"><b>main</b></div>
   </div></div>
-  <div class="floor"><div class="in base"><a class="logo" href="#top"><svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="6" fill="#c4122f"/><path fill="#fff" d="M24 6h4v27h-4z"/><path fill="#ffd21f" d="m5 5 22 11-4 7L2 12l5-1z"/><circle cx="26" cy="19" r="3.2" fill="#14191a"/></svg>ProofFix</a><span>In development. Powered by Codex.</span><a class="up" href="#top">Back to top<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="#ffd21f" stroke-width="2.6" d="M8 15V2M2 8l6-6 6 6"/></svg></a></div></div>
+  <div class="floor"><div class="in base"><a class="logo" href="#top"><svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="6" fill="#c4122f"/><path fill="#fff" d="M24 6h4v27h-4z"/><path fill="#ffd21f" d="m5 5 22 11-4 7L2 12l5-1z"/><circle cx="26" cy="19" r="3.2" fill="#14191a"/></svg>ProofFix</a><span>Powered by Codex. <a class="tl" href="https://github.com/Jbansal2/prooffix">View on GitHub</a></span><a class="up" href="#top">Back to top<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="#ffd21f" stroke-width="2.6" d="M8 15V2M2 8l6-6 6 6"/></svg></a></div></div>
 </footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
