@@ -83,4 +83,4 @@ Exit codes: `0` proved, `1` setup problem, `2` wrong input, `3` could not prove.
 .\.venv\Scripts\python -m pytest
 ```
 
-The landing page is `site/index.html`.
+The [landing page](https://jbansal2.github.io/prooffix/) is `site/index.html`.
