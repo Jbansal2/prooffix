@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/srv/orders-app/make_traces.py", line 16, in <module>
+    crash()
+    ~~~~~^^
+  File "/srv/orders-app/make_traces.py", line 9, in <lambda>
+    "bug1.txt": lambda: average_order_value([]),
+                        ~~~~~~~~~~~~~~~~~~~^^^^
+  File "/srv/orders-app/app/orders.py", line 49, in average_order_value
+    return total / len(orders)
+           ~~~~~~^~~~~~~~~~~~~
+ZeroDivisionError: division by zero

@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/srv/orders-app/make_traces.py", line 16, in <module>
+    crash()
+    ~~~~~^^
+  File "/srv/orders-app/make_traces.py", line 10, in <lambda>
+    "bug2.txt": lambda: shipping_label(Order(Customer("Ravi"))),
+                        ~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/srv/orders-app/app/orders.py", line 54, in shipping_label
+    return f"{order.customer.name}, {order.customer.address.city}"
+                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'city'

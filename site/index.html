@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ProofFix: bug fixes that prove themselves</title>
+<meta name="description" content="ProofFix turns a Python stack trace into a failing test, a fix and a pull request, and opens it only when every test passes.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cabin:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#111615);--ink:light-dark(#14191a,#f1f4f2);--soft:light-dark(#4a5355,#b3bdb9);--line:light-dark(#cfd5d3,#35403c);--code:light-dark(#f0f3f2,#1b2321);--red:#c4122f;--green:#006b3f;--yellow:#ffd21f;--redt:light-dark(#b30f29,#ff8d99);--greent:light-dark(#006b3f,#6fd6a4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Cabin,"Gill Sans",Calibri,sans-serif;overflow-x:clip}
+h1,h2,h3,p,pre,ul,dl,dd{margin:0}
+h1,h2{line-height:1.05;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
+h1{font-size:clamp(36px,5.2vw,52px);max-width:15em}
+h2{font-size:clamp(32px,4vw,44px)}
+h3{font-size:21px;line-height:1.25}
+code,pre{font-family:"IBM Plex Mono",Consolas,monospace}
+pre{overflow-x:auto;font-size:14px;line-height:1.65}
+.in{max-width:1240px;margin:auto;padding-inline:max(16px,4vw)}
+.band{padding-block:clamp(52px,7vw,92px)}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--yellow);outline-offset:3px;box-shadow:0 0 0 3px #14191a}
+
+.hero{--f:var(--red);background:var(--f);color:#fff;transition:background-color .7s;overflow:hidden}
+.hero.go{--f:var(--green)}
+.bar{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:4px solid light-dark(#14191a,#35403c)}
+nav{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:0 40px;min-height:76px}
+nav a{text-decoration:none;font-weight:600}
+.logo{display:flex;align-items:center;gap:11px;min-height:48px;font-size:26px;font-weight:700;letter-spacing:-.015em}
+.logo svg{width:38px;height:38px;flex:none}
+.stops{display:flex;justify-content:flex-end}
+.stops a{position:relative;display:block;padding:8px 20px 28px;text-align:center;white-space:nowrap}
+.stops a::before{content:"";position:absolute;left:0;right:0;bottom:13px;height:5px;background:var(--red)}
+.stops a:first-child::before{left:50%}.stops a:last-child::before{right:50%}
+.stops a::after{content:"";position:absolute;left:50%;bottom:6px;width:19px;height:19px;margin-left:-9.5px;box-sizing:border-box;border-radius:50%;background:#fff;border:4px solid light-dark(#14191a,#8d9894);transition:background-color .2s}
+.stops a:hover::after,.stops a[aria-current]::after{background:var(--yellow)}
+.stops a[aria-current]{color:var(--redt)}
+.cta{display:flex;align-items:center;min-height:46px;padding:0 20px;border-radius:4px;background:var(--yellow);color:#14191a}
+.cta:hover{background:#ffe170}
+.top{padding-block:clamp(22px,4vw,52px) 8px}
+.top p{max-width:36em;margin-top:18px;font-size:19px}
+.act{display:flex;flex-wrap:wrap;align-items:center;gap:14px 24px;margin-top:26px}
+button{font:600 17px Cabin,"Gill Sans",sans-serif;min-height:48px;padding:0 24px;border:0;border-radius:4px;background:var(--yellow);color:#14191a;cursor:pointer}
+button:hover{background:#ffe170}
+.act span{font-weight:600;flex:1 1 240px}
+.hero svg{display:block;width:100%;height:clamp(250px,31vw,400px)}
+.far{fill:color-mix(in srgb,var(--f),#fff 14%)}.mid{fill:color-mix(in srgb,var(--f),#000 16%)}.near{fill:color-mix(in srgb,var(--f),#000 38%)}
+.far,.mid,.near{transition:fill .7s}
+#train{transition:transform 1.8s cubic-bezier(.5,0,.2,1) .35s}
+.go #train{transform:translateX(300px)}
+#arm{transition:transform .6s;transform-origin:600px 72px}
+.go #arm{transform:rotate(30deg)}
+
+.head{padding-block:clamp(52px,7vw,92px) clamp(30px,4vw,48px)}
+.head p{margin-top:14px;font-size:19px;color:var(--soft);max-width:36em}
+.steps{display:grid;grid-template-columns:1fr 1fr}
+.steps article{display:flex;flex-direction:column;color:#fff;overflow:hidden}
+.steps article>div{padding:clamp(32px,4vw,56px) max(16px,4vw) 0;flex:1}
+.steps h3{font-size:clamp(27px,2.8vw,34px);line-height:1.1}
+.steps p{margin-top:10px;font-size:18px;max-width:30em}
+.steps pre{background:#14191a;color:#f1f4f2;padding:18px 20px;border-radius:4px;margin-top:22px}
+.steps svg{display:block;width:100%;height:auto;margin-top:10px}
+.s1{background:#26302e}.s2{--f:var(--red);background:var(--red)}.s3{background:var(--yellow);color:#14191a!important}.s4{--f:var(--green);background:var(--green)}
+.r{color:#ff9dab}.g{color:#7fe0b0}
+.note{color:var(--soft);font-size:15px;padding-top:14px}
+
+.line{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin-top:clamp(36px,5vw,64px)}
+.line li{--c:var(--red);position:relative;padding:62px 14px 0 0;font-size:18px;font-weight:600;line-height:1.3}
+.line li.k{--c:var(--green)}
+.line li::before{content:"";position:absolute;left:0;right:0;top:14px;height:16px;background:var(--c)}
+.line li::after{content:"";position:absolute;left:0;top:0;width:44px;height:44px;border-radius:50%;background:#fff;border:9px solid #14191a}
+.line li:last-child::before{right:auto;width:22px}
+.line li:last-child::after{border-color:var(--green);background:var(--yellow)}
+.line li:last-child b{display:inline-block;background:var(--green);color:#fff;padding:3px 14px;border-radius:4px;font-size:24px}
+.names{display:grid;grid-template-columns:3fr 4fr;gap:0;margin-top:clamp(30px,4vw,48px)}
+.names h3{font-size:27px}.names p{color:var(--soft);font-size:18px;margin-top:4px}
+.line li:nth-child(2)::before{left:22px}.sm{display:none}
+
+.no{background:var(--yellow);color:#14191a;overflow:hidden}
+.no .in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px 64px}
+.no .in>div:first-child{padding-top:clamp(52px,7vw,92px)}
+.no p{margin-top:16px;font-size:19px;max-width:32em}
+.board{position:relative;margin-top:64px;background:#14191a;color:#fff;border-radius:6px;padding:22px 26px 14px;border-bottom:10px solid #333d3b}
+.board::before,.board::after{content:"";position:absolute;bottom:100%;width:10px;height:64px;background:#14191a}
+.board::before{left:15%}.board::after{right:15%}
+.board h3{color:var(--yellow);font-size:25px;padding-bottom:14px}
+.board div{display:grid;grid-template-columns:5em 1fr;gap:14px;padding-block:12px;border-top:2px solid #333d3b;font-size:18px}
+.board span{color:#b9c4c0}.board i{font-style:normal}
+.no svg,.end svg{display:block;width:100%;height:clamp(170px,22vw,280px)}
+
+.tix{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin-top:38px}
+.tix div{display:grid;grid-template-columns:minmax(0,150px) 1fr;grid-template-rows:auto 1fr;background:var(--code);border-radius:8px;overflow:hidden;-webkit-mask:radial-gradient(circle 13px at 150px 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 13px at 150px 100%,#0000 98%,#000) bottom/100% 51% no-repeat;mask:radial-gradient(circle 13px at 150px 0,#0000 98%,#000) top/100% 51% no-repeat,radial-gradient(circle 13px at 150px 100%,#0000 98%,#000) bottom/100% 51% no-repeat}
+.tix b{grid-row:1/3;display:grid;place-items:center;font-size:29px;background:var(--red);color:#fff;border-right:3px dashed var(--bg);padding:24px 8px}
+.tix div:nth-child(2) b,.tix div:nth-child(3) b{background:var(--yellow);color:#14191a}.tix div:nth-child(4) b{background:var(--green)}
+.tix dt{font-size:21px;font-weight:700;line-height:1.25;padding:26px 24px 0}
+.tix dd{padding:8px 24px 28px;color:var(--soft)}
+
+.end{--f:var(--green);background:var(--green);color:#fff;overflow:hidden}
+.end p{margin-top:14px;max-width:34em;font-size:19px}
+.cmd{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.cmd code{overflow-wrap:anywhere;display:flex;align-items:center;min-height:48px;padding:8px 20px;background:#14191a;border-radius:4px;font-size:17px}
+footer{--f:var(--green);position:relative;margin-top:-1px;background:var(--green);color:#fff;overflow:hidden}
+.hills{position:absolute;left:0;bottom:0;width:100%;height:100%}
+.train{position:relative;z-index:1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) 212px 190px;gap:0 14px;align-items:end;padding-top:clamp(40px,6vw,84px)}
+.wag{position:relative;display:block;padding-bottom:34px;text-decoration:none;color:#14191a}
+.wag span{display:block;position:relative;z-index:1;min-height:112px;padding:18px 16px;background:linear-gradient(#0000 76%,#0000001f 0) #fff;border-radius:5px 5px 0 0;font-size:16px;line-height:1.3;transition:transform .25s cubic-bezier(.3,1.7,.5,1)}
+.wag b{display:block;font-size:23px;line-height:1.15;margin-bottom:5px}
+.wag:nth-child(even){color:#fff}.wag:nth-child(even) span{background-color:var(--red)}
+.wag:hover span{transform:translateY(-9px)}
+.wag::before{content:"";position:absolute;z-index:1;left:-14px;right:0;bottom:0;height:38px;background:radial-gradient(circle at 50% 50%,#14191a 12px,#cfd5d3 12.5px 16px,#0000 16.5px) 22% 100%/34px 34px no-repeat,radial-gradient(circle at 50% 50%,#14191a 12px,#cfd5d3 12.5px 16px,#0000 16.5px) 82% 100%/34px 34px no-repeat,linear-gradient(#14191a,#14191a) 0 0/100% 12px no-repeat}
+.wag:first-child::before{left:0}
+.eng{position:relative;margin-left:-14px}.eng svg{position:relative;z-index:1;display:block;width:100%;height:auto}
+.rail::after{content:"";position:absolute;left:-100vw;width:300vw;top:100%;height:21px;background:linear-gradient(#e8ecea 5px,#8d9894 5px 8px,#0000 8px),repeating-linear-gradient(90deg,#14191a 0 16px,#0000 16px 36px)}
+.sg{position:relative;height:226px;align-self:end}
+.sg::before,.sg::after{content:"";position:absolute;bottom:0;top:40px;width:9px;background:#14191a;left:18%}.sg::after{left:auto;right:18%}
+.sg b{position:absolute;z-index:1;inset:0 0 auto;padding:8px 0 10px;text-align:center;font-size:34px;line-height:1.2;background:#fff;color:#14191a;border-radius:4px;border-bottom:9px solid #cfd5d3}
+.floor{position:relative;background:color-mix(in srgb,var(--green),#000 38%);padding-top:38px}
+.base{display:flex;flex-wrap:wrap;align-items:center;gap:8px 28px;padding-bottom:26px;font-size:16px}
+.base .logo{text-decoration:none}.base>span{margin-right:auto}
+.up{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:#fff;font-weight:600;text-decoration:none}
+.up:hover{text-decoration:underline}.up svg{width:16px;height:16px}
+@media(max-width:760px){
+.steps,.no .in,.tix{grid-template-columns:minmax(0,1fr)}.bar{top:-64px}nav{grid-template-columns:1fr auto;gap:0}nav .logo,nav .cta{margin-block:8px}.stops{grid-column:1/3;grid-row:2;display:grid;grid-template-columns:repeat(3,1fr)}.stops a{padding-inline:0}html{scroll-padding-top:64px}
+pre{font-size:13px}.hero svg{height:52vw}
+.names{display:none}.sm{display:block}
+.line{grid-template-columns:minmax(0,1fr)}
+.line li,.line li.sm{padding:0 0 0 70px;min-height:72px;display:flex;align-items:center}
+.line li::before,.line li:nth-child(2)::before{left:14px;right:auto;width:16px;top:0;height:100%}.line li::after{top:14px}
+.line li:last-child::before{width:16px;height:50%}
+.line li.sm{display:block;padding-block:10px 14px;font-weight:400;font-size:17px}.line li.sm::after{display:none}.line li.sm strong{display:block;font-size:25px}
+.no .in>div:first-child{padding-bottom:0}
+.tix div{grid-template-columns:minmax(0,1fr);-webkit-mask:none;mask:none}.tix b{grid-row:auto;place-items:center start;padding:12px 24px;border-right:0;border-bottom:3px dashed var(--bg);font-size:25px}.tix dt{padding-top:18px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+
+/* spacing */
+.band{padding-block:clamp(48px,6vw,80px)}
+.head{padding-block:clamp(48px,6vw,80px) clamp(28px,3.4vw,44px)}
+.head p{max-width:none}
+p,dd{text-wrap:pretty}
+.steps article>div{padding-top:clamp(32px,4vw,52px);padding-left:max(16px,4vw)}
+.names{margin-top:28px}
+.line{margin-top:32px}
+.no svg{margin-top:clamp(20px,3vw,44px);overflow:visible}
+.no .in>div:first-child{padding-top:clamp(48px,6vw,80px)}
+.tix{margin-top:32px}
+.end p{max-width:none}
+@media(min-width:761px){
+.steps article:nth-child(odd)>div{padding-left:max(4vw,calc(100% - 620px + 4vw))}
+.steps article:nth-child(even)>div{padding-right:max(4vw,calc(100% - 620px + 4vw))}
+.line{grid-template-columns:repeat(6,minmax(0,1fr)) 92px}
+.names{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 92px}
+}
+
+/* motion */
+@keyframes roll{from{translate:-620px 0}}
+@keyframes puff{0%{transform:translate(0,0) scale(.35);opacity:0}15%{opacity:.9}100%{transform:translate(-70px,-78px) scale(1.5);opacity:0}}
+@keyframes rock{50%{transform:rotate(-2.5deg)}}
+@keyframes drift{50%{transform:translate(12px,-7px)}}
+@keyframes glow{0%,100%{opacity:1}46%{opacity:.75}50%{opacity:.35}54%{opacity:.9}}
+@keyframes lower{0%,12%{transform:translateY(0)}42%,72%{transform:translateY(65px)}100%{transform:translateY(0)}}
+@keyframes pass{0%{transform:translateX(-460px)}35%,65%{transform:translateX(0)}100%{transform:translateX(560px)}}
+#train{animation:roll 1.9s cubic-bezier(.15,.7,.2,1)}
+.puff{fill:#fff;transform-box:fill-box;transform-origin:center;animation:puff 2.6s linear infinite}
+.puff:nth-of-type(2){animation-delay:-.87s}.puff:nth-of-type(3){animation-delay:-1.74s}
+.rock{transform-origin:320px 205px;animation:rock 2.4s ease-in-out infinite}
+.smoke{animation:drift 5s ease-in-out infinite}
+.lamp{animation:glow 5s infinite}
+.lift{animation:lower 7s ease-in-out infinite}
+.pass{animation:pass 8s ease-in-out infinite}
+.logo svg{transition:transform .35s}.logo:hover svg{transform:perspective(200px) rotateY(180deg)}
+button,.cta{transition:transform .15s,background-color .15s}button:active,.cta:active{transform:translateY(2px)}
+.steps{perspective:1600px;overflow:hidden}.steps svg{overflow:visible}
+.tix div{transition:transform .25s ease-out;will-change:transform}
+.line li::after{transition:background-color .3s,transform .3s}
+.line li.on::after{background:var(--yellow);transform:scale(1.14)}
+.line li:last-child:not(.on)::after{background:#fff}
+.toy{position:relative;background:#26302e;color:#fff}
+.toy canvas{display:block;width:100%;height:clamp(360px,48vw,600px);touch-action:pan-y;cursor:grab}
+.toy canvas:active{cursor:grabbing}
+.toy .in{position:absolute;inset:0 0 auto;padding-top:28px;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px 28px;pointer-events:none}
+.toy p{font-size:22px;font-weight:700;line-height:1.25}.toy small{display:block;font-size:15px;font-weight:400;color:#c5cfcb;margin-top:3px}
+.toy button{pointer-events:auto}
+.ghost{background:none;color:inherit;border:2px solid currentColor;padding:0 18px;font-size:16px;min-height:46px}.ghost:hover{background:#ffffff22}
+.board .ghost{margin:10px 0 12px}
+.board{perspective:900px}
+.still *{animation-play-state:paused!important}
+@media(max-width:1080px){.train{grid-template-columns:repeat(4,minmax(0,1fr)) 176px}.sg{display:none}.wag span{padding-inline:12px}.wag b{font-size:20px}}
+@media(max-width:860px){.train{grid-template-columns:1fr 1fr;row-gap:44px;padding-top:44px}.wag b{font-size:22px}.wag:nth-child(3)::before{left:0}.wag:nth-child(3)::after{content:"";position:absolute;left:-100vw;width:300vw;top:100%;height:21px;background:linear-gradient(#e8ecea 5px,#8d9894 5px 8px,#0000 8px),repeating-linear-gradient(90deg,#14191a 0 16px,#0000 16px 36px)}.eng{margin-left:0;width:100%;max-width:180px;justify-self:end}.eng::after{content:"";position:absolute;left:-100vw;width:300vw;top:100%;height:21px;background:linear-gradient(#e8ecea 5px,#8d9894 5px 8px,#0000 8px),repeating-linear-gradient(90deg,#14191a 0 16px,#0000 16px 36px)}.train .sg{display:block;height:170px;margin-left:12px}.sg b{font-size:28px}.base>span{flex:1 0 100%;order:-1}.base .logo{flex:1 0 100%;order:-2}.base{justify-content:space-between}}
+@media(max-width:760px){.toy canvas{height:360px}}
+@media(prefers-reduced-motion:reduce){*,.puff{animation:none!important}.puff{opacity:0}}
+</style>
+</head>
+<body id="top">
+<div class="bar" id="bar"><nav class="in" aria-label="Main">
+  <a class="logo" href="#top"><svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="6" fill="#c4122f"/><path fill="#fff" d="M24 6h4v27h-4z"/><path fill="#ffd21f" d="m5 5 22 11-4 7L2 12l5-1z"/><circle cx="26" cy="19" r="3.2" fill="#14191a"/></svg>ProofFix</a>
+  <div class="stops"><a href="#run">Sample run</a><a href="#gates">The gates</a><a href="#questions">Questions</a></div>
+  <a class="cta" href="#start">Get the command</a>
+</nav></div>
+<header class="hero" id="hero">
+  <div class="in">
+    <div class="top">
+      <h1>Bug fixes that prove themselves before you merge</h1>
+      <p>Give ProofFix a production error. It reproduces the bug as a failing test, patches the code, and opens a pull request only when every test passes.</p>
+      <div class="act"><button id="go" type="button">Run the proof</button><span id="say" role="status">Signal at red: bug reproduced, fix not proven yet.</span></div>
+    </div>
+  </div>
+  <svg viewBox="0 0 1200 380" preserveAspectRatio="xMidYMax slice" role="img" aria-label="A train carrying a bug fix waits at a railway signal before the platform named main">
+    <path class="far" d="M0 210C130 120 250 130 370 190S610 90 760 150 1010 100 1200 190V380H0Z"/>
+    <path class="mid" d="M0 270C170 190 310 220 470 255S800 180 960 225 1120 210 1200 240V380H0Z"/>
+    <path class="near" d="M0 306H1200V380H0Z"/>
+    <!-- platform and station sign -->
+    <g><path fill="#14191a" d="M690 146h9v150h-9zM851 146h9v150h-9z"/><rect x="668" y="104" width="214" height="58" rx="4" fill="#fff"/><rect x="668" y="152" width="214" height="10" fill="#cfd5d3"/><text x="775" y="141" text-anchor="middle" font-family="Cabin,sans-serif" font-weight="700" font-size="34" fill="#14191a">main</text>
+    <path fill="#e8ecea" d="M650 280h550v12H650z"/><path fill="#9ba6a2" d="M650 292h550v22H650z"/></g>
+    <!-- semaphore signal -->
+    <g><path fill="#fff" d="M594 46h12v268h-12z"/><path fill="#c3cbc8" d="M601 46h5v268h-5z"/><path fill="#14191a" d="M592 38h16l-8-16zM580 306h40v10h-40z"/>
+    <g id="arm"><path fill="#ffd21f" d="M500 58h106v28H500l10-14z"/><path fill="#14191a" d="M526 58h12v28h-12z"/></g><circle cx="600" cy="72" r="8" fill="#14191a"/></g>
+    <!-- track -->
+    <path stroke="#14191a" stroke-width="10" stroke-dasharray="16 20" d="M0 327H1200"/><path fill="#e8ecea" d="M0 314h1200v5H0z"/><path fill="#8d9894" d="M0 319h1200v3H0z"/>
+    <!-- train -->
+    <g id="train"><g id="tr"><circle class="puff" cx="510" cy="176" r="15"/><circle class="puff" cx="510" cy="176" r="15"/><circle class="puff" cx="510" cy="176" r="15"/>
+      <path fill="#14191a" d="M224 288h316v12H224z"/>
+      <rect x="230" y="204" width="146" height="86" rx="4" fill="#fff"/><path fill="#ccd4d1" d="M230 264h146v26H230z"/>
+      <text x="303" y="243" text-anchor="middle" font-family="Cabin,sans-serif" font-weight="700" font-size="25" fill="#14191a">bug fix</text>
+      <path fill="#14191a" d="M376 276h16v8h-16z"/>
+      <path fill="#ffd21f" d="M392 196h64v32h64q20 0 20 24v38H392z"/><path fill="#dfae00" d="M392 264h148v26H392z"/>
+      <path fill="#14191a" d="M384 186h80v12h-80zM500 194h20v34h-20zM495 186h30v10h-30z"/>
+      <path fill="#dff0ee" d="M406 208h36v32h-36z"/><path fill="#fff" d="M406 208h22l-14 32h-8z"/>
+      <path fill="#ffe98f" d="M456 228h64q10 0 14 7H456z"/><circle cx="534" cy="252" r="7" fill="#fff"/><path fill="#14191a" d="M536 288h12l14 22h-26z"/>
+      <g fill="#14191a" stroke="#cfd5d3" stroke-width="4"><circle cx="262" cy="299" r="14"/><circle cx="344" cy="299" r="14"/><circle cx="418" cy="296" r="17"/><circle cx="462" cy="296" r="17"/><circle cx="508" cy="299" r="14"/></g>
+    </g></g>
+  </svg>
+</header>
+
+<main>
+<section id="run">
+  <div class="in head"><h2>From stack trace to pull request</h2><p>Follow one bug down the line: a demo orders app that crashes when there are no orders.</p></div>
+  <div class="steps">
+    <article class="s1"><div><h3>Read the error</h3><p>Paste a stack trace. ProofFix pulls out the exception, the file and the function that broke.</p>
+<pre>File "app/orders.py", line 42, in average_order_value
+    return total / len(orders)
+<span class="r">ZeroDivisionError: division by zero</span></pre></div>
+<svg viewBox="0 0 600 250" role="img" aria-label="A derailed wagon labelled error on a broken track"><path fill="#36423f" d="M0 130Q130 50 270 110T600 80V250H0z"/><path fill="#1a211f" d="M0 203H600V250H0z"/><g class="smoke" fill="#55635f"><circle cx="420" cy="62" r="24"/><circle cx="452" cy="42" r="32"/><circle cx="492" cy="56" r="22"/></g><g id="cr"><g stroke="#0c100f" stroke-width="10" stroke-dasharray="16 20"><path d="M0 213H262M372 213H600"/></g>
+<path fill="none" stroke="#e8ecea" stroke-width="7" d="M0 203H236Q262 203 280 184M600 203H392Q366 203 354 220"/>
+<g class="rock"><g transform="rotate(27 320 150)"><path fill="#0c100f" d="M226 176h196v12H226z"/><rect x="234" y="92" width="180" height="86" rx="4" fill="#fff"/><path fill="#ccd4d1" d="M234 152h180v26H234z"/><text x="324" y="134" text-anchor="middle" font-family="Cabin,sans-serif" font-weight="700" font-size="32" fill="#14191a">error</text><g fill="#0c100f" stroke="#cfd5d3" stroke-width="4"><circle cx="270" cy="188" r="15"/><circle cx="378" cy="188" r="15"/></g></g></g>
+<circle cx="470" cy="187" r="15" fill="#0c100f" stroke="#cfd5d3" stroke-width="4"/></g></svg></article>
+
+    <article class="s2"><div><h3>Reproduce it as a failing test</h3><p>Codex writes a test for the correct behavior. It has to fail the same way production did.</p>
+<pre>def test_average_order_value_with_no_orders():
+    assert average_order_value([]) == 0
+
+<span class="r">FAILED  ZeroDivisionError in average_order_value</span></pre></div>
+<svg viewBox="0 0 600 250" role="img" aria-label="A small model of the same derailed wagon on a workbench under a lamp"><path fill="#a30e27" d="M0 222H600V250H0z"/><path class="lamp" fill="#ffffff2e" d="M300 40 160 162H440z"/><path fill="none" stroke="#14191a" stroke-width="9" stroke-linejoin="round" d="M500 162V70L420 14 318 26"/><path fill="#ffd21f" d="M282 14h42l26 34h-94z"/><path fill="#14191a" d="M472 154h56v10h-56zM118 176h14v64h-14zM468 176h14v64h-14z"/><path fill="#fff" d="M84 162H516V174H84z"/><path fill="#cfd5d3" d="M84 174H516V182H84z"/><svg x="174" y="56" width="252" height="105" viewBox="0 0 600 250"><use href="#cr" y="30"/></svg></svg></article>
+
+    <article class="s3"><div><h3>Patch the code</h3><p>Codex changes the application code. The test is locked, so it can’t be weakened to pass.</p>
+<pre><span class="r">-  return total / len(orders)</span>
+<span class="g">+  return total / len(orders) if orders else 0</span></pre></div>
+<svg viewBox="0 0 600 250" role="img" aria-label="A crane lowers a new piece of rail labelled patch into the gap in the track"><path fill="#eebb00" d="M0 150Q160 70 330 130T600 100V250H0z"/><path fill="#c99700" d="M0 203H600V250H0z"/><path stroke="#14191a" stroke-width="10" stroke-dasharray="16 20" d="M0 213H236M364 213H600"/><path fill="#fff" d="M0 199H236V207H0zM364 199H600V207H364z"/>
+<path fill="none" stroke="#14191a" stroke-width="9" d="M470 172 300 22M470 172 520 60 300 22"/><clipPath id="boom"><path d="M0 22H600V250H0z"/></clipPath><g clip-path="url(#boom)"><g class="lift"><path fill="none" stroke="#14191a" stroke-width="4" d="M300 -60V98M300 98 244 132M300 98 356 132"/><rect x="236" y="132" width="128" height="36" rx="3" fill="#006b3f"/><text x="300" y="158" text-anchor="middle" font-family="Cabin,sans-serif" font-weight="700" font-size="25" fill="#fff">patch</text></g></g><path fill="#14191a" d="M430 188h130v10H430z"/><path fill="#c4122f" d="M446 122h100v66H446z"/><path fill="#910d23" d="M446 168h100v20H446z"/><path fill="#dff0ee" d="M458 134h34v26h-34z"/><g fill="#14191a" stroke="#fff" stroke-width="4"><circle cx="464" cy="192" r="13"/><circle cx="526" cy="192" r="13"/></g></svg></article>
+
+    <article class="s4"><div><h3>Show the proof</h3><p>The new test and the full suite run on a clean checkout. The pull request carries both results.</p>
+<pre>Fix average order value when there are no orders
+
+Before  <span class="r">1 failed</span>
+After   <span class="g">25 passed</span>
+Merge   waiting for your review</pre></div>
+<svg viewBox="0 0 600 250" role="img" aria-label="The bug fix train crosses the repaired track past a clear signal"><path class="far" d="M0 120Q150 40 320 110T600 70V250H0z"/><path class="near" d="M0 190H600V250H0z"/><path fill="#fff" d="M494 40h11v160h-11z"/><g transform="rotate(30 500 62)"><path fill="#ffd21f" d="M408 49h98v26h-98l9-13z"/><path fill="#14191a" d="M431 49h11v26h-11z"/></g><circle cx="500" cy="62" r="7" fill="#14191a"/><path stroke="#14191a" stroke-width="10" stroke-dasharray="16 20" d="M0 216H600"/><path fill="#e8ecea" d="M0 203h600v5H0z"/><path fill="#8d9894" d="M0 208h600v3H0z"/><path fill="#ffd21f" d="M236 203h128v8H236z"/><g class="pass"><use href="#tr" x="-134" y="-110"/></g></svg></article>
+  </div>
+</section>
+
+<section class="band in" id="gates">
+  <h2>Every fix stops at every station</h2>
+  <div class="names"><div><h3>The red gate</h3><p>Is this really the bug that broke production?</p></div><div><h3>The green gate</h3><p>Is it fixed, with nothing else broken?</p></div></div>
+  <ol class="line"><li class="sm"><strong>The red gate</strong>Is this really the bug that broke production?</li><li>Same exception</li><li>Same function</li><li>Fails three runs out of three</li><li class="k sm"><strong>The green gate</strong>Is it fixed, with nothing else broken?</li><li class="k">New test passes, unchanged</li><li class="k">Full test suite passes</li><li class="k">Clean checkout</li><li class="k"><b>main</b></li></ol>
+</section>
+<div class="toy" id="toy"><canvas id="scene" tabindex="0" role="img" aria-label="3D model railway: a train stops at a red gate and a green gate before reaching main. Use the left and right arrow keys to turn it."></canvas>
+<div class="in"><p><span id="where">Leaving main with a new bug</span><small>Drag to turn the model</small></p></div></div>
+
+<section class="no"><div class="in">
+  <div><h2>No proof, no pull request</h2><p>Some bugs won’t reproduce from a stack trace alone. Then you get a report of what was tried and what’s missing, and nothing lands in your review queue.</p></div>
+  <div class="board" id="board" aria-live="polite"><h3>Could not prove a fix</h3><div><span>Error</span><i>TimeoutError in sync_inventory</i></div><div><span>Tried</span><i>3 tests, none failed the same way</i></div><div><span>Missing</span><i>The supplier API response</i></div><div><span>Next</span><i>Attach the response and run again</i></div><button class="ghost" id="flip" type="button">Show another report</button></div>
+</div>
+<svg viewBox="0 100 1200 270" preserveAspectRatio="xMidYMax slice" role="img" aria-label="The train stopped at a buffer at the end of the track"><path fill="#c4122f" d="M0 262C150 215 270 140 480 146S800 230 960 215 1120 190 1200 215V380H0z"/><path fill="#7d0b1e" d="M0 306H1200V380H0z"/><path stroke="#14191a" stroke-width="10" stroke-dasharray="16 20" d="M0 327H800"/><path fill="#e8ecea" d="M0 314h800v5H0z"/><path fill="#8d9894" d="M0 319h800v3H0z"/><use href="#tr" x="150"/><path fill="#14191a" d="M768 226h14v88h-14zM782 240l54 74h-16l-38-52z"/><path fill="#14191a" d="M738 238h32v44h-32z"/><path fill="#fff" d="M738 254h32v12h-32z"/></svg></section>
+
+<section class="band in" id="questions">
+  <h2>Questions engineers ask</h2>
+  <dl class="tix">
+    <div><b aria-hidden="true">No</b><dt>Does it merge on its own?</dt><dd>No. It opens the pull request and a person decides whether to merge.</dd></div>
+    <div><b aria-hidden="true">ProofFix</b><dt>Who decides that a test passed?</dt><dd>ProofFix runs the tests itself. Codex writes the test and the patch, but never grades its own work.</dd></div>
+    <div><b aria-hidden="true">Yes</b><dt>Can a passing fix still be wrong?</dt><dd>Yes. Tests only prove what they check, so each pull request explains the root cause for your review.</dd></div>
+    <div><b aria-hidden="true">Python</b><dt>Which projects does it work with?</dt><dd>The first version is for Python projects that use pytest and GitHub.</dd></div>
+  </dl>
+</section>
+</main>
+
+<section class="end" id="start"><div class="in" style="padding-top:clamp(52px,7vw,92px)">
+  <h2>One command, one proven fix</h2>
+  <p>ProofFix is in development. This is the command you’ll run on your own stack trace.</p>
+  <div class="cmd"><code id="cmd">prooffix run trace.txt --repo you/your-app</code><button id="copy" type="button">Copy command</button></div></div>
+</section>
+<footer>
+  <svg class="hills" viewBox="0 60 1200 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="far" d="M0 210C130 120 250 130 370 190S610 90 760 150 1010 100 1200 190V380H0Z"/><path class="mid" d="M0 270C170 190 310 220 470 255S800 180 960 225 1120 210 1200 240V380H0Z"/></svg>
+  <div class="in"><div class="train" id="menu" role="navigation" aria-label="Footer">
+    <a class="wag rail" href="#run"><span><b>Sample run</b>Crash to fix</span></a>
+    <a class="wag" href="#gates"><span><b>The gates</b>Six checks to pass</span></a>
+    <a class="wag" href="#questions"><span><b>Questions</b>Four answers</span></a>
+    <a class="wag" href="#start"><span><b>Command</b>Copy it for later</span></a>
+    <div class="eng" aria-hidden="true"><svg viewBox="378 90 190 224"><use href="#tr"/></svg></div>
+    <div class="sg" aria-hidden="true"><b>main</b></div>
+  </div></div>
+  <div class="floor"><div class="in base"><a class="logo" href="#top"><svg viewBox="0 0 38 38" aria-hidden="true"><rect width="38" height="38" rx="6" fill="#c4122f"/><path fill="#fff" d="M24 6h4v27h-4z"/><path fill="#ffd21f" d="m5 5 22 11-4 7L2 12l5-1z"/><circle cx="26" cy="19" r="3.2" fill="#14191a"/></svg>ProofFix</a><span>In development. Powered by Codex.</span><a class="up" href="#top">Back to top<svg viewBox="0 0 16 16" aria-hidden="true"><path fill="none" stroke="#ffd21f" stroke-width="2.6" d="M8 15V2M2 8l6-6 6 6"/></svg></a></div></div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+  const $ = id => document.getElementById(id);
+  $('go').addEventListener('click', () => {
+    const go = $('hero').classList.toggle('go');
+    $('go').textContent = go ? 'Reset the signal' : 'Run the proof';
+    $('say').textContent = go
+      ? 'Signal clear: every test passes, pull request opened.'
+      : 'Signal at red: bug reproduced, fix not proven yet.';
+  });
+  const links = [...document.querySelectorAll('.stops a')];
+  const mark = () => {
+    let now = null;
+    for (const a of links) if (document.querySelector(a.hash).getBoundingClientRect().top < innerHeight * .4) now = a;
+    if ($('start').getBoundingClientRect().top < innerHeight * .4) now = null;
+    for (const a of links) a === now ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
+  };
+  addEventListener('scroll', mark, { passive: true });
+  mark();
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('cmd').textContent); $('copy').textContent = 'Copied'; }
+    catch { getSelection().selectAllChildren($('cmd')); $('copy').textContent = 'Selected, press Ctrl+C'; }
+    setTimeout(() => { $('copy').textContent = 'Copy command'; }, 2000);
+  });
+  /* ---- motion shared by the page ---- */
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const paused = calm;
+
+  /* sections swing into place in 3D the first time they are reached */
+  const swing = new IntersectionObserver(list => {
+    for (const e of list) if (e.isIntersecting) {
+      swing.unobserve(e.target);
+      if (paused) continue;
+      const ticket = e.target.closest('.tix'), cell = ticket ? e.target : e.target.parentNode, i = [...cell.parentNode.children].indexOf(cell);
+      e.target.animate([{ transform: ticket ? `perspective(900px) rotateY(${i % 2 ? 50 : -50}deg)` : 'rotateX(-38deg)', transformOrigin: ticket ? '50% 50%' : '50% 0' },
+        { transform: 'none', transformOrigin: ticket ? '50% 50%' : '50% 0' }], { duration: 850, delay: (i % 2) * 110, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' });
+    }
+  }, { threshold: 0 });
+  /* the footer train pulls in the first time it is seen */
+  const arrive = new IntersectionObserver(l => { if (l.some(e => e.isIntersecting)) {
+    arrive.disconnect();
+    if (!paused) for (const c of $('menu').children) if (!c.matches('.sg')) c.animate([{ transform: 'translateX(-70vw)' }, { transform: 'none' }], { duration: 1700, easing: 'cubic-bezier(.15,.7,.2,1)' });
+  } }, { threshold: .2 });
+  arrive.observe($('menu'));
+  document.querySelectorAll('.steps article>div,.tix>div').forEach(e => swing.observe(e));
+
+  /* tickets lean toward the pointer */
+  if (matchMedia('(hover:hover)').matches) for (const t of document.querySelectorAll('.tix>div')) {
+    t.addEventListener('pointermove', e => {
+      if (paused) return;
+      const r = t.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      t.style.transform = `perspective(800px) rotateX(${-y * 14}deg) rotateY(${x * 14}deg) scale(1.02)`;
+    });
+    t.addEventListener('pointerleave', () => { t.style.transform = ''; });
+  }
+
+  /* station board: each row turns over like a flap */
+  const reports = [
+    ['TimeoutError in sync_inventory', '3 tests, none failed the same way', 'The supplier API response', 'Attach the response and run again'],
+    ['KeyError in apply_discount', '2 tests, failed in a different function', 'The order that caused the crash', 'Attach the order data and run again'],
+    ['Wrong total in close_day', '3 tests, failed on 1 run out of 3', 'The order the requests arrived in', 'Attach the request log and run again']];
+  let shown = 0;
+  const cells = [...document.querySelectorAll('#board i')];
+  $('flip').addEventListener('click', () => {
+    shown = (shown + 1) % reports.length;
+    const next = reports[shown];
+    cells.forEach((c, i) => {
+      if (paused) { c.textContent = next[i]; return; }
+      const row = c.parentNode, o = { duration: 190, delay: i * 90, easing: 'ease-in' };
+      row.animate([{ transform: 'rotateX(0)' }, { transform: 'rotateX(-90deg)' }], { ...o, fill: 'forwards' }).onfinish = ev => {
+        c.textContent = next[i];
+        ev.target.cancel();
+        row.animate([{ transform: 'rotateX(90deg)' }, { transform: 'rotateX(0)' }], { duration: 260, easing: 'cubic-bezier(.2,1.4,.4,1)' });
+      };
+    });
+  });
+
+  /* ---- the run: main > red gate > green gate > main, 17 seconds a lap ---- */
+  const PI = Math.PI, RED = .24 * PI, GREEN = .66 * PI, MAIN = 1.5 * PI, LAP = 17;
+  const legs = [[0, 3.6, MAIN - 2 * PI, RED], [3.6, 6.8, RED, RED], [6.8, 9, RED, GREEN], [9, 12.2, GREEN, GREEN], [12.2, 15, GREEN, MAIN], [15, LAP, MAIN, MAIN]];
+  const says = ['Leaving main with a new bug', 'Red gate: is this the real bug?', 'Bug proven, patch on board', 'Green gate: does everything pass?', 'Proven, heading for main', 'Arrived at main'];
+  const stops = [...document.querySelectorAll('.line li:not(.sm)')];
+  let clock = calm ? 15.5 : 0, leg = -1;
+  const run = () => {
+    const i = legs.findIndex(l => clock < l[1]), [a, b, p, q] = legs[i], k = (clock - a) / (b - a);
+    const lit = i === 0 ? 0 : i === 1 ? Math.floor(k * 3.6) : i === 2 ? 3 : i === 3 ? 3 + Math.floor(k * 3.6) : i === 4 ? 6 : 7;
+    stops.forEach((s, n) => s.classList.toggle('on', n < lit));
+    if (i !== leg) { leg = i; $('where').textContent = says[i]; }
+    return { at: p + (q - p) * k * k * (3 - 2 * k), red: lit >= 3 && i < 4, green: lit >= 6 && i < 5, moving: p !== q };
+  };
+
+  /* ---- 3D model ---- */
+  let draw = () => {};
+  const build = () => {
+    const T = THREE, cv = $('scene');
+    const gl = new T.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+    gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+    gl.shadowMap.enabled = true;
+    gl.shadowMap.type = T.PCFSoftShadowMap;
+    const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 2, 1, 100), world = new T.Group();
+    scene.add(world, new T.HemisphereLight(0xffffff, 0x8a9a90, .72));
+    const sun = new T.DirectionalLight(0xffffff, .5);
+    sun.position.set(-8, 15, 9); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 40 });
+    sun.shadow.bias = -.0008; sun.shadow.normalBias = .03;
+    scene.add(sun);
+    const C = { ink: 0x14191a, white: 0xffffff, grey: 0xb9c2bf, yellow: 0xffd21f, red: 0xc4122f, green: 0x0a8a55, dark: 0x006b3f };
+    const mats = {}, mat = c => mats[c] ||= new T.MeshLambertMaterial({ color: c });
+    const add = (to, geo, c, x = 0, y = 0, z = 0) => {
+      const m = new T.Mesh(geo, c.isMaterial ? c : mat(c));
+      m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; to.add(m); return m;
+    };
+    const box = (to, w, h, d, c, x, y, z) => add(to, new T.BoxGeometry(w, h, d), c, x, y, z);
+    const rod = (to, r, h, c, x, y, z, r2 = r) => add(to, new T.CylinderGeometry(r2, r, h, 28), c, x, y, z);
+
+    /* land and track; the ellipse runs left to right at the front */
+    const A = 6.8, B = 5, spot = (t, out = 0) => {
+      const tx = A * Math.sin(t), tz = B * Math.cos(t), l = Math.hypot(tx, tz);
+      return { x: -A * Math.cos(t) - out * tz / l, z: B * Math.sin(t) + out * tx / l, turn: Math.atan2(-tz, tx), l };
+    };
+    const slab = (r, h, c, y) => { const m = add(world, new T.CylinderGeometry(r, r, h, 96), c, 0, y); m.scale.z = .82; };
+    slab(9.1, .5, C.green, -.25); slab(9.1, .55, 0x7a4a26, -.77);
+    for (let i = 0; i < 76; i++) { const p = spot(i / 76 * 2 * PI); box(world, .2, .1, 1.15, C.ink, p.x, .05, p.z).rotation.y = p.turn; }
+    for (const o of [-.36, .36]) {
+      const pts = Array.from({ length: 120 }, (_, i) => { const p = spot(i / 120 * 2 * PI, o); return new T.Vector3(p.x, .15, p.z); });
+      add(world, new T.TubeGeometry(new T.CatmullRomCurve3(pts, true), 240, .055, 6, true), C.white);
+    }
+    for (const [x, z, r] of [[-1.6, -.9, 2], [.9, -1.3, 1.6]]) add(world, new T.SphereGeometry(r, 32, 18), C.dark, x, -.1, z).scale.y = .55;
+    for (const [x, z, k] of [[-3.7, .6, 1], [-2.9, 1.7, .75], [3.5, -.6, 1.05], [2.7, .7, .8], [3.9, .9, .65], [-7.9, 1.9, .7], [7.8, -1.8, .8], [-4.2, -.9, .8]]) {
+      rod(world, .1 * k, .5 * k, 0x7a4a26, x, .25 * k, z); add(world, new T.ConeGeometry(.55 * k, 1.5 * k, 20), 0x00552f, x, 1.15 * k, z);
+    }
+
+    /* lettering */
+    const faces = [];
+    const sign = (word, w, h) => {
+      const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = 512; c.height = Math.round(512 * h / w);
+      const t = new T.CanvasTexture(c), paint = () => {
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#14191a';
+        g.font = `700 ${Math.round(c.height * .52)}px Cabin,"Gill Sans",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(word, 256, c.height * .53); t.needsUpdate = true;
+      };
+      t.anisotropy = 4; paint(); faces.push(paint);
+      return new T.MeshLambertMaterial({ map: t });
+    };
+    const plate = (to, word, w, h, d, x, y, z) => { const f = sign(word, w, h), e = mat(C.white); add(to, new T.BoxGeometry(w, h, d), C.white, x, y, z).material = [e, e, e, e, f, f]; };
+
+    /* train, both cars facing +x */
+    const wheels = [], wheel = (to, x, r) => { for (const z of [-.42, .42]) {
+      const g = new T.Group(); g.position.set(x, .2 + r, z); to.add(g); wheels.push([g, r]);
+      rod(g, r, .1, C.ink, 0, 0, 0).rotation.x = PI / 2; rod(g, r * .5, .13, C.grey, 0, 0, 0).rotation.x = PI / 2; box(g, r * 1.7, .06, .15, C.grey, 0, 0, 0);
+    } };
+    const loco = new T.Group(), car = new T.Group(); world.add(loco, car);
+    box(loco, 2.3, .16, .8, C.ink, 0, .5, 0); box(loco, .85, 1.1, .95, C.yellow, -.66, 1.1, 0); box(loco, 1.12, .14, 1.15, C.ink, -.66, 1.72, 0);
+    box(loco, .45, .42, .98, 0xdff0ee, -.64, 1.32, 0); box(loco, 1.3, .3, .8, 0xdfae00, .42, .7, 0);
+    rod(loco, .4, 1.35, C.yellow, .43, 1.05, 0).rotation.z = PI / 2; rod(loco, .41, .1, C.ink, 1.1, 1.05, 0).rotation.z = PI / 2;
+    rod(loco, .12, .55, C.ink, .8, 1.6, 0, .17); rod(loco, .13, .2, C.red, .25, 1.48, 0); add(loco, new T.SphereGeometry(.12, 16, 12), new T.MeshBasicMaterial({ color: 0xfff6c8 }), 1.17, 1.1, 0);
+    const plow = add(loco, new T.ConeGeometry(.42, .5, 4), C.ink, 1.24, .42, 0); plow.rotation.z = -PI / 2;
+    wheel(loco, -.62, .3); wheel(loco, .1, .3); wheel(loco, .8, .24);
+    box(car, 2, .16, .8, C.ink, 0, .5, 0); plate(car, 'bug fix', 1.9, .95, .95, 0, 1.06, 0); box(car, .5, .09, .16, C.ink, 1.15, .5, 0); wheel(car, -.6, .25); wheel(car, .6, .25);
+
+    /* gates and station */
+    const gate = (t, color) => {
+      const p = spot(t + .27, -1.05), g = new T.Group(); g.position.set(p.x, 0, p.z); world.add(g);
+      rod(g, .28, .16, C.ink, 0, .08, 0); rod(g, .075, 3.3, C.white, 0, 1.65, 0); add(g, new T.ConeGeometry(.15, .3, 16), color, 0, 3.45, 0);
+      const arm = new T.Group(); arm.position.set(0, 2.95, .13); g.add(arm);
+      box(arm, 1.4, .34, .07, color, -.62, 0, 0); box(arm, .16, .35, .08, C.white, -1, 0, 0); rod(arm, .1, .14, C.ink, 0, 0, 0).rotation.x = PI / 2;
+      const lamp = add(g, new T.SphereGeometry(.16, 20, 14), new T.MeshBasicMaterial({ color: 0xff3b4f }), 0, 2.45, .1);
+      return { arm, lamp };
+    };
+    const redGate = gate(RED, C.red), greenGate = gate(GREEN, C.yellow);
+    box(world, 4.6, .42, .8, C.grey, 0, .21, -5.98); box(world, 4.6, .06, .8, C.white, 0, .45, -5.98);
+    for (const x of [-1.2, 1.2]) box(world, .12, 2.5, .12, C.ink, x, 1.4, -6.1);
+    plate(world, 'main', 3, .85, .16, 0, 2.95, -6.1);
+
+    const steam = Array.from({ length: 9 }, (_, i) => { const m = new T.Mesh(new T.SphereGeometry(.24, 14, 10), new T.MeshLambertMaterial({ color: 0xffffff, transparent: true })); m.userData.age = i / 9; world.add(m); return m; });
+
+    /* view: drag or arrow keys turn it, otherwise it sways */
+    let turn = 0, held = null, sway = 0;
+    cv.addEventListener('pointerdown', e => { held = e.clientX; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => { if (held !== null) { turn += (e.clientX - held) * .008; held = e.clientX; draw(0); } });
+    for (const n of ['pointerup', 'pointercancel']) cv.addEventListener(n, () => { held = null; });
+    cv.addEventListener('keydown', e => { const d = { ArrowLeft: -.15, ArrowRight: .15 }[e.key]; if (d) { e.preventDefault(); turn += d; draw(0); } });
+    const size = () => {
+      const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+      gl.setSize(w, h, false); cam.aspect = w / h;
+      const d = Math.max(24, 21.5 / Math.min(cam.aspect, 2) * 1.75);
+      cam.position.set(0, d * .53, d * .85); cam.lookAt(0, w < 600 ? .5 : .1, 0); cam.updateProjectionMatrix(); draw(0);
+    };
+    let last = 0;
+    const put = (g, t) => { const p = spot(t); g.position.set(p.x, 0, p.z); g.rotation.y = p.turn; return p; };
+    const chimney = new T.Vector3();
+    draw = dt => {
+      const s = run(), p = put(loco, s.at), dist = Math.max(0, s.at - last) * p.l; last = s.at;
+      put(car, s.at - 2.32 / p.l);
+      for (const [w, r] of wheels) w.rotation.z -= dist / r;
+      const ease = 1 - Math.exp(-dt * 6);
+      for (const [g, open] of [[redGate, s.red], [greenGate, s.green]]) {
+        g.arm.rotation.z += ((open ? -.65 : 0) - g.arm.rotation.z) * (paused ? 1 : ease);
+        g.lamp.material.color.setHex(open ? 0x3dff9e : 0xff3b4f);
+      }
+      loco.updateMatrixWorld(); chimney.set(.8, 1.95, 0).applyMatrix4(loco.matrix);
+      for (const m of steam) {
+        m.userData.age += dt / (s.moving ? 1.5 : 3);
+        if (m.userData.age >= 1) { m.userData.age %= 1; m.position.copy(chimney); m.userData.live = true; }
+        m.position.y += dt * .9; m.scale.setScalar(.5 + m.userData.age * 1.5); m.material.opacity = m.userData.live ? .85 * (1 - m.userData.age) : 0;
+      }
+      sway += dt; world.rotation.y = turn + Math.sin(sway * .35) * .2;
+      gl.render(scene, cam);
+    };
+    const fit = new ResizeObserver(size); fit.observe(cv); size();
+    document.fonts?.load('700 40px Cabin').then(() => { faces.forEach(f => f()); draw(0); }).catch(() => {});
+  };
+  try { build(); } catch (err) { console.warn('3D model unavailable', err); $('toy').hidden = true; draw = () => { run(); }; }
+
+  let seen = false, before = 0;
+  const watch = new IntersectionObserver(l => { for (const e of l) near.set(e.target, e.isIntersecting); seen = [...near.values()].some(Boolean); }), near = new Map();
+  watch.observe($('gates')); watch.observe($('toy'));
+  const frame = now => {
+    const dt = Math.min(.1, (now - before) / 1000); before = now;
+    if (seen && !paused) { clock = (clock + dt) % LAP; draw(dt); }
+    requestAnimationFrame(frame);
+  };
+  draw(0); requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
